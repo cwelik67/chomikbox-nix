@@ -1,62 +1,77 @@
 # chomikbox-nix
 
-Natywny klient **ChomikBoxa (chomikuj.pl)** na Linuxa, pakowany
-Niksem jako flake. Czysty Python (tylko stdlib), bez Wine
-i bez emulatorów.
+**Native ChomikBox (chomikuj.pl) client for Linux, packaged with Nix
+as a flake.** Pure Python (standard library only), no Wine, no
+emulators.
 
-W nixpkgs nie ma ani `chomikbox`, ani `chomik` (sprawdzone
-`nix search` 2026-12-25), więc to jest port od zera.
+Neither `chomikbox` nor `chomik` exists in nixpkgs (checked with
+`nix search` on 2026-12-25), so this is a from-scratch port.
 
-## Uczciwie o API
+> **Honest note about the API:** chomikuj.pl does not publish an
+> official developer API. This client speaks the SOAP protocol of the
+> official ChomikBox application
+> (`box.chomikuj.pl/services/ChomikBoxService.svc`, actions `Auth`,
+> `Folders`, `Download`, `UploadToken`) — the same protocol the
+> original ChomikBox uses. The protocol may change without notice,
+> and the service may charge transfer according to your account. The
+> client only ever acts on your own account and does not bypass any
+> security measures or limits.
 
-chomikuj.pl **nie publikuje oficjalnego API dla programistów**.
-Klient rozmawia protokołem SOAP oficjalnej aplikacji ChomikBox
-(`box.chomikuj.pl/services/ChomikBoxService.svc`, akcje `Auth`,
-`Folders`, `Download`, `UploadToken`) — tym samym, którego używa
-oryginalny ChomikBox. Protokół może się zmienić bez zapowiedzi,
-a serwis może naliczać transfer zgodnie z Twoim kontem.
-Klient działa tylko na Twoim koncie i nie obchodzi żadnych
-zabezpieczeń ani limitów.
+## Installation
 
-Jeśli serwis zacznie wymagać klucza aplikacji, podaj go przez
-zmienną `CHOMIKUJ_API_KEY` — klient dołączy go do logowania.
-Wersję klienta zmienisz przez `CHOMIKUJ_CLIENT_VERSION`.
-
-## Użycie
+Run it directly without installing:
 
 ```sh
-nix run . -- --help
-export CHOMIKUJ_LOGIN=twoj_login
-# hasło poda prompt (albo CHOMIKUJ_PASSWORD, ale prompt bezpieczniejszy)
-nix run . -- login-test
-nix run . -- ls /
-nix run . -- ls /prywatne/
-nix run . -- upload ./plik.zip
-nix run . -- upload ./plik.zip --folder-id 12345
-nix run . -- download <id-pliku-z-ls> -o ./plik.zip
+nix run github:cwelik67/chomikbox-nix -- --help
 ```
 
-Danych logowania nigdzie nie zapisujemy; hasło idzie do serwera
-jako hash MD5, tak jak w oryginalnym ChomikBoxie, po HTTPS.
+Or add it to your Nix profile:
 
-## NixOS
+```sh
+nix profile install github:cwelik67/chomikbox-nix
+```
+
+### NixOS
 
 ```nix
 {
-  inputs.chomikbox.url = "github:<twoj-login>/chomikbox-nix";
+  inputs.chomikbox.url = "github:cwelik67/chomikbox-nix";
   imports = [ inputs.chomikbox.nixosModules.default ];
   programs.chomikbox.enable = true;
 }
 ```
 
-## Build
+### Build from source
 
 ```sh
 nix build .#chomikbox
 ./result/bin/chomikbox --help
 ```
 
-## Licencja
+## Usage
 
-MIT (klient). Chomikuj.pl i ChomikBox to znaki ich właściciela;
-projekt nie jest z nimi powiązany.
+```sh
+export CHOMIKUJ_LOGIN=your_login
+# the password is asked via a prompt (CHOMIKUJ_PASSWORD also works,
+# but the prompt is safer)
+chomikbox login-test
+chomikbox ls /
+chomikbox ls /private/
+chomikbox upload ./file.zip
+chomikbox upload ./file.zip --folder-id 12345
+chomikbox download <file-id-from-ls> -o ./file.zip
+```
+
+Credentials are never stored anywhere; the password is sent to the
+server as an MD5 hash over HTTPS, exactly like the original
+ChomikBox.
+
+If the service ever starts requiring an application key, provide it
+via the `CHOMIKUJ_API_KEY` environment variable and the client will
+include it in the login request. The reported client version can be
+overridden with `CHOMIKUJ_CLIENT_VERSION`.
+
+## License
+
+MIT (the client). Chomikuj.pl and ChomikBox are trademarks of their
+respective owner; this project is not affiliated with them.
